@@ -37,3 +37,6 @@ node_modules/
 
 # Agent/session files
 .agents/
+
+# Documentacao local (nao versionada)
+docs/
