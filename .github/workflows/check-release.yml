@@ -13,31 +13,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Get current version from Dockerfile
-        id: current
-        run: |
-          CURRENT=$(grep "ENV RC_VERSION=" Dockerfile | cut -d'=' -f2)
-          echo "version=${CURRENT}" >> $GITHUB_OUTPUT
-          echo "Current version: ${CURRENT}"
-
       - name: Get latest Rocket.Chat release
         id: latest
         run: |
-          LATEST=$(curl -s https://api.github.com/repos/RocketChat/Rocket.Chat/releases/latest | jq -r '.tag_name')
+          LATEST=$(curl -fsS https://api.github.com/repos/RocketChat/Rocket.Chat/releases/latest | jq -r '.tag_name // empty')
+          if ! [[ "${LATEST}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Could not determine latest release (got: '${LATEST}')"
+            exit 1
+          fi
           echo "version=${LATEST}" >> $GITHUB_OUTPUT
           echo "Latest version: ${LATEST}"
 
-      - name: Compare versions
+      - name: Check if a branch for the release already exists
         id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          CURRENT="${{ steps.current.outputs.version }}"
           LATEST="${{ steps.latest.outputs.version }}"
-          if [ "${CURRENT}" != "${LATEST}" ]; then
-            echo "new_release=true" >> $GITHUB_OUTPUT
-            echo "🚀 New version available: ${LATEST} (current: ${CURRENT})"
-          else
+          STATUS=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${{ github.repository }}/branches/${LATEST}")
+          if [ "${STATUS}" = "200" ]; then
             echo "new_release=false" >> $GITHUB_OUTPUT
-            echo "✅ Already up to date: ${CURRENT}"
+            echo "✅ Branch ${LATEST} already exists"
+          elif [ "${STATUS}" = "404" ]; then
+            echo "new_release=true" >> $GITHUB_OUTPUT
+            echo "🚀 No branch for ${LATEST} yet"
+          else
+            echo "Unexpected HTTP status ${STATUS} checking branch ${LATEST}"
+            exit 1
           fi
 
       - name: Create issue for new release
@@ -45,7 +49,6 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const current = '${{ steps.current.outputs.version }}';
             const latest = '${{ steps.latest.outputs.version }}';
             const title = `🚀 New Rocket.Chat release: ${latest}`;
 
@@ -67,11 +70,10 @@ jobs:
               repo: context.repo.repo,
               title: title,
               body: `## New Rocket.Chat Release Detected\n\n` +
-                    `- **Current version**: ${current}\n` +
                     `- **New version**: ${latest}\n` +
                     `- **Release page**: https://github.com/RocketChat/Rocket.Chat/releases/tag/${latest}\n\n` +
                     `### How to update\n\n` +
-                    `\`\`\`bash\n./scripts/new-version.sh ${latest}\ngit push origin ${latest}\n\`\`\`\n`,
+                    `Run from the \`main\` branch:\n\n\`\`\`bash\n./scripts/new-version.sh ${latest}\ngit push origin ${latest}\n\`\`\`\n`,
               labels: ['new-release']
             });
 
@@ -79,6 +81,5 @@ jobs:
         if: always()
         run: |
           echo "## 🔍 Release Check" >> $GITHUB_STEP_SUMMARY
-          echo "- **Current**: ${{ steps.current.outputs.version }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Latest**: ${{ steps.latest.outputs.version }}" >> $GITHUB_STEP_SUMMARY
           echo "- **New release**: ${{ steps.compare.outputs.new_release }}" >> $GITHUB_STEP_SUMMARY
