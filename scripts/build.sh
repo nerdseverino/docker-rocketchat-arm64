@@ -11,7 +11,7 @@ TAG="RC.${VERSION}-arm64"
 echo "🚀 Building Rocket.Chat ${VERSION} for ARM64..."
 
 # Update Dockerfile version
-sed -i "s/ENV RC_VERSION=.*/ENV RC_VERSION=${VERSION}/" Dockerfile
+sed -i "s/^ARG RC_VERSION=.*/ARG RC_VERSION=${VERSION}/" Dockerfile
 
 # Build image
 docker buildx build \
