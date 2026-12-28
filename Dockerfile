@@ -1,7 +1,7 @@
 # Bundle vem da imagem OFICIAL rocketchat/rocket.chat:<RC_VERSION> (arm64), nao do tarball de
 # releases.rocket.chat (o alias 9.0.0 serviu um build do develop, 9.1.0-develop).
 # O bundle oficial e Alpine/musl; os modulos nativos sao reinstalados em Debian/glibc no estagio builder.
-ARG RC_VERSION=9.0.0
+ARG RC_VERSION=9.1.0
 # Pin opcional do manifest arm64 (formato @sha256:...). Vazio = usa a tag.
 ARG OFFICIAL_DIGEST=
 # Hash (ou prefixo) do commit esperado da tag. Vazio = nao confere o hash.
